@@ -531,8 +531,9 @@ function draw() {
     case 'over': drawOver(); break;
     case 'credits': drawCredits(); break;
   }
-  UI.draw();
+  // words stay readable over a faded-out screen
   drawTrans();
+  UI.draw();
 }
 function frame(now) {
   acc += Math.min(100, now - last); last = now;
