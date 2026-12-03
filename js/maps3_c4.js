@@ -201,7 +201,7 @@ def('mine1', {
     '#############<##############',
   ], {
     ...MN,
-    'N': warp('minefloor', 'mine2', 12, 2, 'd'),
+    'N': warp('stairs', 'mine2', 12, 2, 'd'),
     '<': warp('minefloor', 'world', 47, 42, 'd'),
     '1': chest('minefloor', 'mn1_a', 'ore2', 2),
     '2': chest('minefloor', 'mn1_b', 'runetome', 1),
@@ -231,7 +231,7 @@ def('mine2', {
     '##########################',
   ], {
     ...MN,
-    'S': warp('minefloor', 'mine1', 14, 2, 'd'),
+    'S': warp('stairs', 'mine1', 14, 2, 'd'),
     'D': warp('stairs', 'mine3', 12, 2, 'd'),
     '1': chest('minefloor', 'mn2_a', 'thiefhood', 1),
     '2': chest('minefloor', 'mn2_b', 'ore1', 3),

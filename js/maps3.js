@@ -115,6 +115,22 @@ def('world', { name: null, music: 'world', world: true, build: auren, bg: 'plain
 // =====================================================================================
 // chapter 1: Kestrel, on the old continent's south coast
 // =====================================================================================
+// the drifting ship moored at Kestrel's east pier: a scorched hull and a torn grey sail, with the white crest
+function drawWreck(g, x, y, f) {
+  y += Math.round(Math.sin(f / 20));
+  // the hull, three tiles long, lying below the pier's end
+  g.fillStyle = '#101010'; g.fillRect(x - 22, y - 2, 70, 22); g.fillRect(x - 26, y + 2, 4, 12); g.fillRect(x + 48, y + 2, 4, 12);
+  g.fillStyle = '#503000'; g.fillRect(x - 21, y - 1, 68, 10);
+  g.fillStyle = '#7c3c00'; g.fillRect(x - 21, y + 9, 68, 9);
+  g.fillStyle = '#ac7c00'; g.fillRect(x - 21, y - 1, 68, 2);
+  g.fillStyle = '#fcfcfc'; g.fillRect(x + 28, y + 11, 6, 4); g.fillRect(x + 30, y + 9, 2, 8);
+  // a mast and a torn grey sail
+  g.fillStyle = '#101010'; g.fillRect(x - 6, y - 34, 3, 34);
+  g.fillStyle = '#a8a8a8'; g.fillRect(x - 3, y - 32, 18, 12); g.fillRect(x - 3, y - 20, 13, 9);
+  g.fillStyle = '#5c5c6c'; g.fillRect(x + 6, y - 29, 4, 3); g.fillRect(x, y - 16, 5, 3);
+  if ((f >> 4) % 2) { g.fillStyle = '#f86020'; g.fillRect(x - 14, y + 2, 1, 1); g.fillRect(x + 38, y + 1, 1, 1); g.fillRect(x + 8, y + 4, 1, 1); }
+}
+
 def('kestrel', {
   name: nm('紅隼港', 'Kestrel Harbour'), music: 'town', safe: true,
   build: (f) => grid([
@@ -154,29 +170,29 @@ def('kestrel', {
     '9': npc('grass', 'k_sailor', 'scout2', 'k_sailor', { wander: true }),
     '0': npc('plank', 'k_angler', 'd_oldman', 'k_angler', { fixed: true, dir: 'd' }),
     'f': fishspot('water', 'pier'),
-    '<': warp('plank', 'ship1', 12, 14, 'u', { need: (fl) => fl.c1_brief, msg: () => L('漂流船靜靜地停在碼頭邊。先去找港務官問清楚吧。', 'The drifting ship sits quietly at the pier. Ask the harbourmaster about it first.') }),
+    '<': warp('plank', 'ship1', 12, 2, 'd', { need: (fl) => fl.c1_brief, msg: () => L('漂流船靜靜地停在碼頭邊。先去找港務官問清楚吧。', 'The drifting ship sits quietly at the pier. Ask the harbourmaster about it first.') }),
   }, { id: 'kestrel' }),
-  extra: (fl) => [{ id: 'k_save', type: 'save', x: 16, y: 6 }, ...(fl.c1_done ? [{ id: 'petrel_k', sprite: 'scout4', x: 16, y: 21, dir: 'u', talk: 'petrel', fixed: true }] : [])],
+  extra: (fl) => [{ id: 'k_save', type: 'save', x: 16, y: 6 }, { id: 'k_ship', type: 'sprite', x: 26, y: 22, draw: drawWreck }, ...(fl.c1_done ? [{ id: 'petrel_k', sprite: 'scout4', x: 16, y: 21, dir: 'u', talk: 'petrel', fixed: true }] : [])],
 });
 // the drifting ship: the deck
 def('ship1', {
   name: nm('漂流船　甲板', 'The Drifting Ship, Deck'), music: 'dungeon', weather: 'embers',
   build: () => grid([
     '~~~~~~~~~~~~~~~~~~~~~~~~',
-    '~~~~~~~~~~~##~~~~~~~~~~~',
-    '~~~~~~~~~##++##~~~~~~~~~',
-    '~~~~~~~##+++x++##~~~~~~~',
-    '~~~~~~#++1+++++a+#~~~~~~',
+    '~~~~~~##+++<+++###~~~~~~',
+    '~~~~~##++++++++++##~~~~~',
+    '~~~~~#++5+++++++x+#~~~~~',
+    '~~~~~#++++++++++++#~~~~~',
+    '~~~~~#+x++++++4+++#~~~~~',
+    '~~~~~#+++++v++++++#~~~~~',
+    '~~~~~#++3+++++x+++#~~~~~',
     '~~~~~#++++++++++++#~~~~~',
     '~~~~~#+x++++x+++2+#~~~~~',
     '~~~~~#++++++++++++#~~~~~',
-    '~~~~~#++3+++++x+++#~~~~~',
-    '~~~~~#+++++v++++++#~~~~~',
-    '~~~~~#+x++++++4+++#~~~~~',
-    '~~~~~#++++++++++++#~~~~~',
-    '~~~~~#++5+++++++x+#~~~~~',
-    '~~~~~##++++++++++##~~~~~',
-    '~~~~~~##+++<+++###~~~~~~',
+    '~~~~~~#++1+++++a+#~~~~~~',
+    '~~~~~~~##+++x++##~~~~~~~',
+    '~~~~~~~~~##++##~~~~~~~~~',
+    '~~~~~~~~~~~##~~~~~~~~~~~',
     '~~~~~~~~~~~~~~~~~~~~~~~~',
   ], {
     '1': ashened('plank', 'ash_a', 'scout2', 'ash_statue'),
@@ -185,7 +201,7 @@ def('ship1', {
     '4': chest('plank', 's1_b', 'ore1', 2),
     '5': ashened('plank', 'ash_c', 'mychars0', 'ash_statue2'),
     'v': warp('stairs', 'ship2', 11, 2, 'd'),
-    '<': warp('plank', 'kestrel', 27, 20, 'd'),
+    '<': warp('plank', 'kestrel', 27, 20, 'u'),
   }, { id: 'ship1', zone: () => 'wreck', weather: 'embers' }),
 });
 // the hold
@@ -211,7 +227,7 @@ def('ship2', {
     '#+++x++++++++5+++++++x+++#',
     '##########################',
   ], {
-    '^': warp('bstairs', 'ship1', 11, 10, 'd'),
+    '^': warp('bstairs', 'ship1', 11, 5, 'd'),
     '1': chest('plank', 's2_a', 'potion', 3),
     '2': chest('plank', 's2_b', 'knife', 1),
     '3': chest('plank', 's2_c', 'leathercap', 1),

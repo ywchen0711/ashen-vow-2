@@ -257,7 +257,8 @@ export function drawField() {
       list.push({ type: 'hero', sprite: spriteOf(m), px: t.px, py: t.py, dir: t.dir, walking: p.moving || p.walking, order: -i, hidden: F.hideParty && i > 0 });
     });
   }
-  list.sort((a, b) => a.py - b.py || (a.order || 0) - (b.order || 0));
+  // exit arrows go on top of everything, so a ship or a person never hides them
+  list.sort((a, b) => (a.type === 'warp') - (b.type === 'warp') || a.py - b.py || (a.order || 0) - (b.order || 0));
   for (const e of list) drawEnt(e, cx, cy);
   if (F.flying) {
     const x = Math.round(p.px) - cx, y = Math.round(p.py) - cy;
@@ -306,11 +307,39 @@ function drawEnt(e, cx, cy) {
       break;
     }
     case 'chest': ctx.drawImage(chestArt(!!e.open), x, y); break;
+    case 'warp': drawExit(e, x, y); break;
     case 'save': ctx.drawImage(saveFrames[(F.frame >> 3) % 4], x, y); break;
     case 'ship': ctx.drawImage(shadow, x + 2, y + 13); ctx.drawImage(WREN[0], x, y - 4); break;
     case 'sprite': if (e.draw) e.draw(ctx, x, y, F.frame); break;
     default: break;
   }
+}
+
+// ---------- exits ----------
+// every way out of a map (not the world's towns, which are pictures already, nor stairs and doors, which show)
+// gets a bouncing arrow pointing the way you go through it, so it is never just a piece of floor
+const PLAIN_EXIT = (k) => !['stairs', 'bstairs', 'door', 'door2', 'bdoor', 'sdoor'].includes(k);
+const ARROW = { u: [[0, 0], [-1, 1], [1, 1], [-2, 2], [2, 2], [-3, 3], [3, 3]], d: [[0, 3], [-1, 2], [1, 2], [-2, 1], [2, 1], [-3, 0], [3, 0]], l: [[0, 0], [1, -1], [1, 1], [2, -2], [2, 2], [3, -3], [3, 3]], r: [[3, 0], [2, -1], [2, 1], [1, -2], [1, 2], [0, -3], [0, 3]] };
+export function exitDir(e) {
+  const w = F.map.w, h = F.map.h;
+  if (e.y === 0) return 'u'; if (e.y === h - 1) return 'd'; if (e.x === 0) return 'l'; if (e.x === w - 1) return 'r';
+  if (e.y <= 1) return 'u'; if (e.y >= h - 2) return 'd'; if (e.x <= 1) return 'l'; if (e.x >= w - 2) return 'r';
+  return e.dir || 'u';
+}
+function drawExit(e, x, y) {
+  if (F.def.world || e.to === '_' || e.hideMark || !PLAIN_EXIT(kindAt(e.x, e.y))) return;
+  // a way that is shut for now still shows: trying it says why
+  const d = exitDir(e), t = F.frame;
+  const bob = Math.round(Math.sin(t / 6) * 2);
+  const [ox, oy] = { u: [0, -bob], d: [0, bob], l: [-bob, 0], r: [bob, 0] }[d];
+  // a soft glow on the ground, then the arrow
+  ctx.fillStyle = `rgba(252,236,160,${(0.18 + 0.12 * Math.sin(t / 8)).toFixed(2)})`; ctx.fillRect(x + 2, y + 2, 12, 12);
+  // the arrow at twice the pixel size, outlined, so it reads at a glance
+  const cx = x + 7 + ox, cy = y + 4 + oy + (d === 'l' || d === 'r' ? 3 : 0);
+  ctx.fillStyle = '#101010';
+  for (const [dx, dy] of ARROW[d]) ctx.fillRect(cx + dx * 2 - 1, cy + dy * 2 - 1, 4, 4);
+  ctx.fillStyle = (t >> 4) % 2 ? '#fcd860' : '#fcfcfc';
+  for (const [dx, dy] of ARROW[d]) ctx.fillRect(cx + dx * 2, cy + dy * 2, 2, 2);
 }
 
 // people in other colours (e.look), so a crowd is not all the same few faces
