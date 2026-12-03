@@ -190,7 +190,9 @@ function whitesail(f) {
     'H': chest('cobble', 'ws_b', 'ether', 1),
     'S': save('cobble'),
     'v': trig('stairs', 'c2_down'),
-    '<': warp('cobble', 'world', 12, 13, 'd', { need: (fl) => fl.c2_done, msg: () => L('夜裡城門關著。衛兵說：「天亮之前，誰也不准出城。」', 'The gate is shut for the night. The guard says, "Nobody leaves before dawn."') }),
+    '<': warp('cobble', 'world', 12, 13, 'd', { need: (fl) => fl.c2_done, msg: () => L('夜裡城門關著。衛兵說：「天亮之前，誰也不准出城。」', 'The gate is shut for the night. The guard says, "Nobody leaves before dawn."')
+      + (f.has_owen ? L('\n（歐文說過：他牢房後面的排水溝通到城外。回監牢，到歐文原本的牢房去。）', "\n(Owen said the drain behind his cell leads out of the city. Go back to the jail, to Owen's old cell.)")
+        : f.c2_patrol ? L('\n（城門出不去。也許監牢裡有人知道別的路。）', '\n(Not through the gate. Someone in the jail might know another way.)') : '') }),
   }, { id: 'whitesail', night: !f.c2_done });
 }
 def('whitesail', { name: nm('白帆港', 'Whitesail'), music: 'town', safe: true, build: whitesail });
