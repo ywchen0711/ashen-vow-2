@@ -4,7 +4,7 @@ import { input, touchUI, K } from './input.js';
 import { sfx } from './audio.js';
 import { UI, menu, panel, notice, ask, say, pressKey } from './ui.js';
 import { S, stats, addItem, count, heroName, fullHeal } from './party.js';
-import { MON, ITEMS, EQUIP, RECIPES, ARENA, CUPS, BEAST_PRIZES, ZONES, nm, ds } from './data.js';
+import { MON, MON3_IDS, ITEMS, EQUIP, RECIPES, ARENA, CUPS, BEAST_PRIZES, ZONES, nm, ds } from './data.js';
 import { sprite, monArt, preloadMon, personArt } from './sprites.js';
 import { drawTile } from './tiles.js';
 import { MAPS, DIG } from './maps.js';
@@ -16,7 +16,7 @@ const el = (list) => (list || []).map((e) => L(ELN[e][0], ELN[e][1])).join(L('�
 
 // ---------- the bestiary ----------
 // every monster that can be met (story-only versions of friends are left out)
-export const beastList = () => Object.keys(MON).filter((id) => !['brin_boss', 'stonebak', 'elderthorn'].includes(id));
+export const beastList = () => MON3_IDS.filter((id) => !['cade_boss'].includes(id));
 export function beastCount() { const all = beastList(); return { seen: all.filter((id) => S.beast[id] && S.beast[id].seen).length, kills: all.filter((id) => S.beast[id] && S.beast[id].kills).length, total: all.length }; }
 const where = (id) => { for (const [z, t] of Object.entries(ZONES)) if (t.some(([, tr]) => tr.includes(id))) return z; return null; };
 const ZN = { plains: ['瓦恩平原', 'Varn plains'], mossway: ['苔道洞窟', 'Mossway'], hills: ['東方丘陵', 'Eastern hills'], thornwood: ['荊棘林', 'Thornwood'], lake: ['文湖', 'Wenmere'], shrine: ['沉沒神殿', 'Sunken Shrine'], desert: ['沙漠', 'Desert'], pass: ['乾谷隘道', 'Dry Pass'], coast: ['南方海岸', 'South coast'], docks: ['紅隼港', 'Kestrel'], spire: ['荊棘高塔', 'Thorn Spire'], well: ['燼井', 'Starwell'], world2: ['大陸', 'The continent'], p2world: ['大陸', 'The continent'], cloister: ['淹沒迴廊', 'Drowned Cloister'], rootdeep: ['根底', 'Rootdeep'], sunfire: ['陽炎神殿', 'Sunfire Temple'], ddesert: ['深沙漠', 'Deep desert'], ember: ['燼落島', 'Emberfall'], gearworks: ['齒輪工坊', 'Gearworks'], keep: ['灰岩堡內城', 'Grayhold Keep'], barracks: ['舊兵營', 'Old Barracks'], sky: ['雲海', 'Cloud Sea'], aerie: ['巨鵬之巢', 'Aerie'], mire: ['霧沼', 'Mirefen'], grotto: ['淵蛇洞窟', 'Deepcoil Grotto'], snow: ['灰霧群島', 'Hollowmere'], bell: ['鐘樓', 'Bell Tower'], pale: ['蒼白高塔', 'Pale Spire'], abyss: ['燼井深淵', 'Starwell Abyss'] };

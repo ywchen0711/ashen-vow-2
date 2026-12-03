@@ -3,8 +3,8 @@ import { ctx, W, H, canvas, text, textW, windowBox, HAND, tint } from './gfx.js'
 import * as gfx from './gfx.js';
 import { input, pollInput, endInput, setupTouch, touchUI, K } from './input.js';
 import { initAudio, playMusic, stopMusic, sfx, currentSong } from './audio.js';
-import { UI, uiTick, say, talk, ask, wait, menu, notice } from './ui.js';
-import { S, reset, resetPlus, addMember, removeMember, addItem, fullHeal, save, load, hasSave, saveInfo, setSpellNamer, stats, member, spriteOf, heroName, dropSave } from './party.js';
+import { UI, uiTick, say, talk, ask, wait, menu, notice, panel } from './ui.js';
+import { S, reset, resetPlus, addMember, removeMember, addItem, fullHeal, save, load, hasSave, saveInfo, setSpellNamer, stats, member, spriteOf, heroName, dropSave, spellsOf } from './party.js';
 import { SPELLS, ZONES, BOSSES, BG, ITEMS, nm } from './data.js';
 import { MAPS, WORLD, DIG } from './maps.js';
 import './maps3.js';
@@ -113,9 +113,90 @@ F.onWarp = async (w) => {
 };
 F.onMenu = async () => {
   F.busy = true; sfx('ok');
-  await fieldMenu({ canSave: !!(F.def.world && !F.flying) });
+  const zone = !F.flying && F.map.zone && F.map.zone(F.p.x, F.p.y);
+  const r = await fieldMenu({ canSave: !!(F.def.world && !F.flying), train: !!(zone && ZONES[zone]) });
+  // auto-training runs once the menu has closed, so no window sits over the battles
+  if (r === 'train') await autoTrain();
   F.busy = false;
 };
+// a random troop from a zone's table
+function pickTroop(zone) {
+  const table = ZONES[zone], total = table.reduce((s, [w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [w, t] of table) { r -= w; if (r <= 0) return t; }
+  return table[0][1];
+}
+
+// ---------- auto-training: the party fights this spot's battles on its own ----------
+// Between battles it patches itself up: Raise or a Phoenix Down for the fallen, healing spells, then potions.
+// It stops when asked (C / the menu button), when the count is reached, after a loss, or when it can no
+// longer heal well enough to go on.
+const healIds = ['curaga', 'cura', 'cure', 'lr_mend'];
+const spellsOfField = (m) => (m.hp > 0 ? spellsOf(m).concat(m.id === 'owen' ? S.lore || [] : []) : []);
+function mendParty() {
+  const live = () => S.members.filter((m) => m.hp > 0);
+  const low = (m) => m.hp < stats(m).maxhp * 0.6;
+  for (const m of S.members.filter((x) => x.hp <= 0)) {
+    const caster = live().find((c) => c.mp >= SPELLS.raise.mp && spellsOfField(c).includes('raise'));
+    if (caster) { caster.mp -= SPELLS.raise.mp; m.hp = Math.max(1, Math.round(stats(m).maxhp * SPELLS.raise.power)); }
+    else if (S.inv.phoenix) { addItem('phoenix', -1); m.hp = Math.max(1, Math.round(stats(m).maxhp * 0.25)); }
+  }
+  for (let guard = 0; guard < 40; guard++) {
+    const hurt = live().filter(low).sort((a, b) => a.hp / stats(a).maxhp - b.hp / stats(b).maxhp)[0];
+    if (!hurt) break;
+    let done = false;
+    for (const id of healIds) {
+      const sp = SPELLS[id];
+      const c = live().find((x) => spellsOfField(x).includes(id) && x.mp >= sp.mp);
+      if (!c) continue;
+      c.mp -= sp.mp;
+      hurt.hp = Math.min(stats(hurt).maxhp, hurt.hp + Math.round(sp.power * (1 + stats(c).mag / 12)));
+      done = true; break;
+    }
+    if (done) continue;
+    const pot = ['hipotion', 'potion'].find((id) => S.inv[id]);
+    if (!pot) break;
+    addItem(pot, -1); hurt.hp = Math.min(stats(hurt).maxhp, hurt.hp + ITEMS[pot].power);
+  }
+}
+async function autoTrain() {
+  const zone = F.map.zone && F.map.zone(F.p.x, F.p.y);
+  if (!zone || !ZONES[zone]) { await notice(L('這裡不會遇到敵人。', 'No monsters around here.')); return; }
+  const counts = [10, 30, 100, 0];
+  const k = await menu(counts.map((n) => (n ? L(`${n} 場`, `${n} battles`) : L('直到我停下', 'Until I stop it'))), { x: 60, y: 60, w: 140, title: L('自動練功', 'Auto-Train') });
+  if (k < 0) return 'back';
+  const n = counts[k] || Infinity;
+  const before = S.members.map((m) => [m.id, m.lv]), gold0 = S.gold, inv0 = { ...S.inv };
+  const stop = { asked: false };
+  let fought = 0, won = 0, why = '';
+  const key = () => (touchUI() ? L('選單鈕', 'MENU') : 'C');
+  const band = panel(() => {
+    if (input.pressed('menu')) stop.asked = true;
+    windowBox(4, H - 26, W - 8, 22);
+    text(stop.asked ? L('這場打完就停……', 'Stopping after this battle...') : L(`自動練功中　${fought}${n === Infinity ? '' : '/' + n}　按 ${key()} 停止`, `Auto-training  ${fought}${n === Infinity ? '' : '/' + n}  ${key()} to stop`), W / 2, H - 21, '#f8e070', { align: 'center' });
+  });
+  const turbo = G.turbo;
+  G.turbo = 3; _B.auto = true;
+  try {
+    while (fought < n) {
+      if (stop.asked) { why = L('依你的指示停下了。', 'Stopped as you asked.'); break; }
+      mendParty();
+      const live = S.members.filter((m) => m.hp > 0);
+      if (live.length < S.members.length || live.some((m) => m.hp < stats(m).maxhp * 0.35)) { why = L('回復的手段用完了，先去休息吧。', 'Out of ways to heal. Time to rest.'); break; }
+      fought++;
+      const r = await runBattle(pickTroop(zone), { bg: BG[zone], noGameOver: true });
+      if (r === 'win') won++;
+      else if (r === 'lose') { why = L('隊伍被打倒了，練功中止。', 'The party was beaten. Training stopped.'); break; }
+      await wait(6);
+    }
+  } finally { G.turbo = turbo; _B.auto = false; band(); }
+  if (!why) why = L('預定的場數打完了。', 'All the battles are done.');
+  const ups = S.members.map((m) => { const b = before.find(([id]) => id === m.id); return b && m.lv > b[1] ? `${heroName(m)} Lv${b[1]}→${m.lv}` : null; }).filter(Boolean);
+  const got = Object.keys(S.inv).filter((id) => (S.inv[id] || 0) > (inv0[id] || 0) && ITEMS[id] && !ITEMS[id].key).map((id) => `${nm(ITEMS[id])}×${S.inv[id] - (inv0[id] || 0)}`);
+  await say(null, `${why}\n` + L(`戰鬥 ${fought} 場，勝 ${won} 場，金幣 +${S.gold - gold0}。`, `${fought} battles, ${won} won, +${S.gold - gold0} gold.`));
+  if (ups.length) await say(null, ups.join(L('、', ', ')));
+  if (got.length) await say(null, L('得到：', 'Found: ') + got.slice(0, 8).join(L('、', ', ')));
+}
 F.onEncounter = async (zone) => {
   F.busy = true;
   const table = ZONES[zone], total = table.reduce((s, [w]) => s + w, 0);
@@ -487,7 +568,7 @@ boot();
 
 // hooks for automated checks
 Object.assign(G, {
-  solidAt, solidKind, T, newGame, continueGame, loadMap, trans, runBattle, E, addMember, stats, fullHeal, WORLD, MAPS, DIG,
+  solidAt, solidKind, T, newGame, continueGame, loadMap, trans, runBattle, E, addMember, stats, fullHeal, WORLD, MAPS, DIG, autoTrain,
   go(map, x, y, dir = 'd') { scene = 'field'; T.dark = 0; F.flying = !!(MAPS[map].sky); loadMap(map, x, y, dir); playMusic(MAPS[map].music); },
 
   setScene(s) { scene = s; },

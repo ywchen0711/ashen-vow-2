@@ -1,4 +1,245 @@
-// chapter 10, the epilogue and the sea cave: their maps (written next)
+// Chapter 10 (the Judging Moon), the epilogue's small stages, and the post-game sea cave.
 import { L } from './i18n.js';
 import { grid, npc, warp, chest, trig, save, def } from './maps.js';
-void L; void grid; void npc; void warp; void chest; void trig; void save; void def;
+
+const nm = (zh, en) => () => L(zh, en);
+// the moon's own ground: pale floor, pale walls, and the void all round
+const MOON = { '.': 'moonfloor', '#': 'moonwall', '~': 'moonvoid', '+': 'plank' };
+
+// the Wren's deck, high over the Oathfire Sea
+def('wren_deck', {
+  name: nm('鷦鷯號　甲板', 'The Wren, Deck'), music: 'airship', night: true, weather: 'embers',
+  build: () => grid([
+    '~~~~~~~~~~~~~~~~',
+    '~~~~~~~##~~~~~~~',
+    '~~~~~##++##~~~~~',
+    '~~~~#++++++#~~~~',
+    '~~~#++x++++x#~~~',
+    '~~~#++++++++#~~~',
+    '~~~#++++++++#~~~',
+    '~~~~#+x++++#~~~~',
+    '~~~~~##++##~~~~~',
+    '~~~~~~~~~~~~~~~~',
+  ], { '~': 'cloud', '#': 'woodwall' }, { id: 'wren_deck', night: true, weather: 'embers' }),
+});
+
+// the moon: three floors climbing to its heart
+def('moon1', {
+  name: nm('審月　外環', 'The Judging Moon, Outer Ring'), music: 'deities', weather: 'embers',
+  build: () => grid([
+    '~~~~~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~^~~~~~~~~~~~~',
+    '~~~~~~~~~~~.~~~~~~~~~~~~',
+    '~~~~~~.....3.....~~~~~~~',
+    '~~~~~~.~~~~~~~~~.~~~~~~~',
+    '~~a....~~~~~~~~~.....b~~',
+    '~~~~~~.~~~~~~~~~.~~~~~~~',
+    '~~~~~~.~~~~~~~~~.~~~~~~~',
+    '~~~~~~.....2.....~~~~~~~',
+    '~~~~~~~~~~~.~~~~~~~~~~~~',
+    '~~~~~~~~~~~1~~~~~~~~~~~~',
+    '~~~~~..............~~~~~',
+    '~~~~~.~~~~~~~~~~~~.~~~~~',
+    '~~~~~.~~~~~~~~~~~~.~~~~~',
+    '~~~~~.....~~~~.....~~~~~',
+    '~~~~~~~~~.~~~~.~~~~~~~~~',
+    '~~~~~~~~~......~~~~~~~~~',
+    '~~~~~~~~~~~..~~~~~~~~~~~',
+    '~~~~~~~~~~~..~~~~~~~~~~~',
+    '~~~~~~~~~~+++W~~~~~~~~~~',
+    '~~~~~~~~~~+++++~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~~~~~',
+  ], {
+    ...MOON,
+    '^': warp('bstairs', 'moon2', 10, 18, 'u'),
+    'W': npc('plank', 'c10_wren', 'scout5', 'c10_wren', { fixed: true, dir: 'l' }),
+    'a': chest('moonfloor', 'c10m1_a', 'starplate'),
+    'b': chest('moonfloor', 'c10m1_b', 'skyweave'),
+    '1': trig('moonfloor', 'c10_v1', { once: 'c10_v1' }),
+    '2': trig('moonfloor', 'c10_v2', { once: 'c10_v2' }),
+    '3': trig('moonfloor', 'c10_v3', { once: 'c10_v3' }),
+  }, { id: 'moon1', zone: (x, y) => (y < 17 ? 'moon' : null), weather: 'embers' }),
+});
+def('moon2', {
+  name: nm('審月　內環', 'The Judging Moon, Inner Ring'), music: 'deities', dark: 0.25,
+  build: () => grid([
+    '~~~~~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~^~~~~~~~~~~~~',
+    '~~~~~~~~~~~7~~~~~~~~~~~~',
+    '~~~~~~~#...........#~~~~',
+    '~~~~~~~#.~~~~~~~~~.#~~~~',
+    '~~~c.....~~~~~~~~~.~~~~~',
+    '~~~~~~~~~~~~~~~~~~.~~~~~',
+    '~~~~~~~#...6.......#~~~~',
+    '~~~~~~~~~~~.~~~~~~~~~~~~',
+    '~~~~~...........~~~~~~~~',
+    '~~~~~.~~~~~~~~~.~~~~~~~~',
+    '~~~~~.~~~~~~~~~......d~~',
+    '~~~~~.~~~~~~~~~~~~~~~~~~',
+    '~~~~~....5......~~~~~~~~',
+    '~~~~~~~~~~~~~~~.~~~~~~~~',
+    '~~~~~~~~~~~~~~~.~~~~~~~~',
+    '~~~~~~~~~~.....4~~~~~~~~',
+    '~~~~~~~~~~.~~~~~~~~~~~~~',
+    '~~~~~~~~~~.~~~~~~~~~~~~~',
+    '~~~~~~~~~~.v~~~~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~~~~~',
+  ], {
+    ...MOON,
+    '^': warp('bstairs', 'moonheart', 9, 11, 'u'),
+    'v': warp('stairs', 'moon1', 11, 2, 'd'),
+    'c': chest('moonfloor', 'c10m2_c', 'cosmicrobe'),
+    'd': chest('moonfloor', 'c10m2_d', 'starharp'),
+    '4': trig('moonfloor', 'c10_v4', { once: 'c10_v4' }),
+    '5': trig('moonfloor', 'c10_v5', { once: 'c10_v5' }),
+    '6': trig('moonfloor', 'c10_v6', { once: 'c10_v6' }),
+    '7': trig('moonfloor', 'c10_v7', { once: 'c10_v7' }),
+  }, { id: 'moon2', zone: () => 'moon', dark: 0.25 }),
+});
+def('moonheart', {
+  name: nm('審月之心', 'The Heart of the Moon'), music: 'deities', dark: 0.2,
+  build: (f) => grid([
+    '~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~#####~~~~~~~~',
+    '~~~~~~#.....#~~~~~~~',
+    '~~~~~~#.....#~~~~~~~',
+    '~~~~~~#.....#~~~~~~~',
+    '~~~~~~###X###~~~~~~~',
+    '~~~~~~~#...#~~~~~~~~',
+    '~~~e...........f~~~~',
+    '~~~~~~~~...~~~~~~~~~',
+    '~~~~~~~~.9.~~~~~~~~~',
+    '~~~~~~~~...~~~~~~~~~',
+    '~~~~~~~~.v.~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~',
+  ], {
+    ...MOON,
+    'v': warp('stairs', 'moon2', 11, 3, 'd'),
+    '9': save('moonfloor'),
+    'e': chest('moonfloor', 'c10mh_e', 'skyfist'),
+    'f': chest('moonfloor', 'c10mh_f', 'starforge'),
+    'X': f.c10_done ? 'moonfloor' : trig('moonfloor', 'c10_heart', { once: 'c10_heart' }),
+  }, { id: 'moonheart', dark: 0.2 }),
+});
+
+// ---------- the epilogue's stages ----------
+def('ep_cliff', {
+  name: null, music: 'reunion',
+  build: () => grid([
+    '~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~',
+    '%%%%%%%%%%%%%%%%%%%%',
+    '..*....,......*.....',
+    '...........,........',
+    '.,....*.........*...',
+    '.........T..........',
+    '....*.........,.....',
+    '..........*.........',
+    '.T....,.........T...',
+    '....................',
+    '....................',
+  ], {}, { id: 'ep_cliff' }),
+  // the epilogue sets ep_scene before it brings the party here
+  extra: (f) => (f.ep_scene === 'cliff' ? [
+    { id: 'ep_sela', sprite: 'ninja', x: 9, y: 6, dir: 'u' }, { id: 'ep_toby', sprite: 'boy', x: 10, y: 7, dir: 'u' },
+    { id: 'ep_cade', sprite: 'd_helm', x: 5, y: 8, dir: 'u' }, { id: 'ep_rowan', sprite: 'scout6', x: 6, y: 8, dir: 'u' },
+    { id: 'ep_owen', sprite: 'conjurer3', x: 14, y: 8, dir: 'u' },
+  ] : f.ep_scene === 'last' ? [{ id: 'ep_sela', sprite: 'ninja', x: 10, y: 5, dir: 'u' }] : []),
+});
+def('ep_haven', {
+  name: null, music: 'town',
+  build: () => grid([
+    '..T.......T.......T.....',
+    '.RRRRR....RRRRRR........',
+    '.RRRRR....RRRRRR..RRRR..',
+    '.#w#d#....#w#d##..#d#w#.',
+    '...=........=.......=...',
+    '...==========.......=...',
+    '.............===========',
+    '..*.....L...............',
+    '.....hhhhh......*.......',
+    '.....hhhhh..............',
+    '.....hhhhh...,,,,,,,....',
+    '.............,,,,,,,....',
+    '..T..........,,,,,,,..T.',
+    '........................',
+  ], { h: 'wheatfield', ',': 'wheat' }, { id: 'ep_haven' }),
+  extra: (f) => (f.ep_scene === 'haven' ? [
+    { id: 'ep_head', sprite: 'd_oldman', x: 13, y: 7, dir: 'd', look: { hue: 300, sat: 0.6 } },
+    { id: 'ep_dorrin', sprite: 'scout5', x: 9, y: 6, dir: 'd' }, { id: 'ep_tal', sprite: 'devout4', x: 16, y: 8, dir: 'l' },
+    { id: 'ep_miel', sprite: 'devout1', x: 4, y: 7, dir: 'r' }, { id: 'ep_nyra', sprite: 'bard7', x: 5, y: 7, dir: 'r' },
+    { id: 'ep_brin', sprite: 'soldier3', x: 20, y: 6, dir: 'l' }, { id: 'ep_ilse', sprite: 'bluegirl', x: 15, y: 11, dir: 'u' },
+    { id: 'ep_kid', sprite: 'boy', x: 7, y: 11, dir: 'r', wander: true, look: { hue: 120 } },
+    { id: 'ep_farmer', sprite: 'mychars6', x: 17, y: 12, dir: 'u', wander: true },
+  ] : []),
+});
+
+// ---------- the sea cave, after the story ----------
+def('seacave1', {
+  name: nm('灰燼海蝕洞', 'The Ashen Sea Cave'), music: 'dungeon', dark: 0.4,
+  build: () => grid([
+    '&&&&&&&&&&&&&&&&&&&&&&&&',
+    '&&&&&&&&&&&^&&&&&&&&&&&&',
+    '&&&&&&&&&&&O&&&&&&&&&&&&',
+    '&&&OOOOOOOOOOOOOOOOO&&&&',
+    '&&&O~~~~&&&&&&&&&&&O&&&&',
+    '&&&O~~~~&&&OOOOOOO&O&&&&',
+    '&&aOO~~~&&&O&&&&&O&OOb&&',
+    '&&&&O~~~OOOO&&&&&O&&&&&&',
+    '&&&&O&&&&&&&&&&&&O&&&&&&',
+    '&&&&OOOOOOOOOOOOOO&&&&&&',
+    '&&&&&&&&&&&O&&&&&&&&&&&&',
+    '&&&&&&&&&&&O&&&&&&&&&&&&',
+    '&&&cOOOOOOOOOOOOO~~~&&&&',
+    '&&&&&&&&&&&&&&&&O~~~&&&&',
+    '&&&&&&&OOOOOOOOOO~~~&&&&',
+    '&&&&&&&O~~~~~~&&&&&&&&&&',
+    '&&&&&&&O~~~~~~&&&&&&&&&&',
+    '&&&&&&&OOOOOOOOOO&&&&&&&',
+    '&&&&&&&&&&&&&&&&O&&&&&&&',
+    '&&&&&&&&&&&&OOOOO&&&&&&&',
+    '&&&&&&&&&&&&O&&&&&&&&&&&',
+    '&&&&&&&&&&&&<&&&&&&&&&&&',
+  ], {
+    '^': warp('bstairs', 'seacave2', 10, 16, 'u'),
+    '<': warp('rockfloor', 'world', 5, 56, 'd'),
+    'a': chest('rockfloor', 'c10sc1_a', 'sunbow'),
+    'b': chest('rockfloor', 'c10sc1_b', 'thiefking'),
+    'c': chest('rockfloor', 'c10sc1_c', 'worldtome'),
+  }, { id: 'seacave1', zone: (x, y) => (y < 19 ? 'moon' : null), dark: 0.4 }),
+});
+def('seacave2', {
+  name: nm('灰燼海蝕洞　深處', 'The Ashen Sea Cave, Depths'), music: 'dungeon', dark: 0.3, weather: 'ash',
+  build: (f) => grid([
+    '&&&&&&&&&&&&&&&&&&&&&',
+    '&&&&&&&OOOOOOO&&&&&&&',
+    '&&&&&&OOOOKOOOO&&&&&&',
+    '&&&&&&OOOOOOOOO&&&&&&',
+    '&&&&&&&OOOXOOO&&&&&&&',
+    '&&&&&&&&&OOO&&&&&&&&&',
+    '&&dOOOOOOOOOOOOOOOe&&',
+    '&&&&&&&&&OOO&&&&&&&&&',
+    '&&&&&&&&&O9O&&&&&&&&&',
+    '&&&&&&&&&OOO&&&&&&&&&',
+    '&&&&~~~&&&O&&&~~~&&&&',
+    '&&&&~~~OOOOOOO~~~&&&&',
+    '&&&&~~~O&&&&&O~~~&&&&',
+    '&&&&&&&O&&&&&Of&&&&&&',
+    '&&&&&&&OOOOOOO&&&&&&&',
+    '&&&&&&&&&&O&&&&&&&&&&',
+    '&&&&&&&&&&O&&&&&&&&&&',
+    '&&&&&&&&&&v&&&&&&&&&&',
+  ], {
+    'v': warp('stairs', 'seacave1', 11, 2, 'd'),
+    '9': save('rockfloor'),
+    'd': chest('rockfloor', 'c10sc2_d', 'dawncrown'),
+    'e': chest('rockfloor', 'c10sc2_e', 'daybreaker'),
+    'f': chest('rockfloor', 'c10sc2_f', 'skypiercer'),
+    'K': npc('rockfloor', 'sc_king', 'drakeling', 'sc_king', { fixed: true, dir: 'd', look: { sat: 0.05, lum: 0.55 }, cond: (fl) => !fl.sc_king }),
+    'X': f.sc_king ? 'rockfloor' : trig('rockfloor', 'sc_king', { once: 'sc_near' }),
+  }, { id: 'seacave2', zone: (x, y) => (y > 9 ? 'moon' : null), dark: 0.3, weather: 'ash' }),
+});

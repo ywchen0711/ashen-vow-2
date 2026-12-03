@@ -320,6 +320,8 @@ export const MON = {
 
 Object.assign(FSK, FSK2, FSK3);
 Object.assign(MON, MON2, MON3);
+// the sequel's bestiary lists only the monsters of Auren
+export const MON3_IDS = Object.keys(MON3);
 // monsters past the first stretch hit harder, in step with their level
 for (const m of Object.values(MON)) if (!m.boss && m.lv >= 8) m.atk = Math.max(m.atk, Math.round(3.2 * m.lv + 8));
 

@@ -1,6 +1,9 @@
 # Credits
 
-灰誓騎士 The Ashen Vow is an original game. Its story, characters, maps, dialogue, battle system and code were written for it.
+灰誓騎士Ⅱ 誓火之海 The Ashen Vow II: The Oathfire Sea is an original game, the sequel to 灰誓騎士 The Ashen Vow, and runs on its
+engine. Its story, characters, maps, dialogue and systems were written for it. It uses the same openly licensed art and music
+as the first game (below); the new monsters are pieces of those packs that the first game did not use, some recoloured, and the
+new tiles (wheat, marble, coral, canyon, mine, forge, moon, the glowing sea) are the same Nestor and devurandom tiles recoloured in code.
 It is a role-playing game in the spirit of 8-bit and 16-bit classics, but it uses none of their names, characters, story, art or music.
 
 All art and music come from free, openly licensed packs on OpenGameArt.org. Thank you to every artist below.

@@ -1,27 +1,32 @@
-# 灰誓騎士 The Ashen Vow
+# 灰誓騎士Ⅱ　誓火之海 · The Ashen Vow II: The Oathfire Sea
 
-An original 8-bit role-playing game in Chinese and English. Play it at https://ywchen0711.github.io/ashen-vow/
+The sequel to [灰誓騎士 The Ashen Vow](https://ywchen0711.github.io/ashen-vow/): an original 8-bit role-playing game in
+Chinese and English. Play it at https://ywchen0711.github.io/ashen-vow-2/
 
-Hale, captain of the Ashguard of Varn, carries a cursed blade that drinks its bearer's life. Ordered to seize the four
-Lenses that guard the land, he begins to doubt his King, and is sent away with a sealed box that will burn a village.
-With Brin the lancer, Nyra the young caller, Miel the acolyte, Gowan the old sage, Tal the monk and Dorrin the engineer,
-he sets out to undo what he has done before the red moon, the Ember, wakes.
+Three years after the bell of Belltoll, the red moon has gone out, but its embers fell into the southern sea, and the sea
+now glows at night. On the southern continent of Auren, the Pale Concord sets an ember in every citizen's hand and makes
+them swear on it: break the oath, and you turn to ash. Hale, the Dawn Knight, once kept an order that burned a village.
+When a ship of grey statues drifts into Kestrel with one living stowaway, a thief named Sela whose ember has cracked, he
+sails south with her.
 
-- **Side-view active-time battles.** Every fighter has a time gauge; the game waits while you choose (or not, in Active mode). Spells take a moment to cast.
-- **Every friend fights differently.** Ashedge costs Hale his own HP. Brin leaps out of reach and lands on a foe. Nyra calls spirits, Gowan tries to remember forgotten spells, Tal focuses his strength, Dorrin builds gadgets. After his trial, Hale can step in front of a friend with Cover.
-- **Front and back rows.** Back-row friends take and deal half physical damage. Change rows in battle with Left, or guard with Right.
-- A world map with random encounters and an airship, ten bosses, shops, inns, save points, Chinese and English.
+- **Ten chapters and an epilogue** across a new continent, with a post-game sea cave and a superboss.
+- **Eleven friends.** Hale, Dorrin, Tal, Miel, Nyra, Brin and Ilse return; four are new:
+  - Sela the thief: **Steal**, later **Mug**.
+  - Owen the beast scholar: **Lore**, monster skills learned by seeing them.
+  - Rowan the ranger: **Aim**; bows hit as hard from the back row.
+  - Cade the oath knight: **Oath**, skills paid in HP that grow stronger as his HP falls.
+- **New gear and items.** A **head slot** (helmets, caps, hats), daggers, tomes, bows and greatswords. **Refining** at
+  smithies (+1 to +5, using ore), and the **Ashen** status (a countdown to crumbling).
+- **New things to do.**
+  - **Rebuild Haven**, a burned village, in five stages: inn, shop, smithy, fishing pier, arena.
+  - **Fishing**: a timing game, and rare fish to trade.
+- **The same 8-bit look, improved.** Weather (rain, snow, ash, embers, petals), night maps lit by windows and lamps,
+  recoloured crowds, new regions and new battle backdrops, and new monsters.
+- Side-view active-time battles, front and back rows, a world map, the airship and Chinese and English all come from the
+  first game.
 
-Controls: arrows/WASD move, Z/Enter confirm, X back (hold X to run in the field, or to flee a battle), C/Tab menu, M music. Touch buttons appear on phones.
+Controls: arrows/WASD move, Z/Enter confirm, X back (hold X to run in the field, or to flee a battle), C/Tab menu, M
+music. Touch buttons appear on phones.
 
-Art and music: Ctske, Erbarlow, devurandom, Emerald and ImogiaGames, Demetrius, ETTiNGRiNDER and AVGVSTA (CC-BY, CC-BY-SA and CC0). See CREDITS.md.
-
-## iPhone and iPad
-
-- The touch pad shows up by itself on phones and tablets (iPads too, even though iPadOS says it is a Mac). Upright, it sits under the picture; turned sideways, the d-pad and the buttons sit on either side of it. The notch and the home bar never cover anything.
-- Hints on screen name the pad's buttons (A, B, MENU) instead of the keys while the pad is showing.
-- Sound starts with your first tap. If a phone call, Siri or the lock screen cuts the sound off, the next tap brings it back. On iOS 17 and later the game plays as a game, so the silent switch does not mute the music.
-- iOS ignores the volume steps for recorded music: there, Music is on or off, and the music does not dip under a jingle.
-- Add it to the Home Screen (Share → Add to Home Screen) to play full screen, with its own icon.
-- iOS can close a tab in the background without warning. If that happens while you are walking around, **Continue** on the title screen turns into **Resume** and puts you back where you were. Your save-point save is kept as it was.
-- The game runs at the same speed on 120 Hz screens and in Low Power Mode.
+Art and music: Ctske, Erbarlow, devurandom, Emerald and ImogiaGames, Redshrike, Demetrius, ETTiNGRiNDER and AVGVSTA
+(CC-BY, CC-BY-SA and CC0). See CREDITS.md.

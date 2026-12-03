@@ -36,16 +36,19 @@ async function pickMember(title, filter = () => true) {
 export async function fieldMenu(info) {
   const close = panel(() => {
     drawParty(4, 4, 158);
-    windowBox(166, 150, 86, 44);
-    text(`${S.gold} G`, 244, 158, '#f8e070', { align: 'right' });
-    text(fmtTime(S.time), 244, 174, '#f8f8f8', { align: 'right' });
+    windowBox(166, 176, 86, 44);
+    text(`${S.gold} G`, 244, 184, '#f8e070', { align: 'right' });
+    text(fmtTime(S.time), 244, 200, '#f8f8f8', { align: 'right' });
   });
   let last = 0;
   for (;;) {
     const r = await menu([
       L('道具', 'Items'), L('魔法', 'Magic'), L('裝備', 'Equip'), L('狀態', 'Status'), L('隊伍', 'Party'), L('設定', 'Config'), { label: L('記錄', 'Save'), disabled: !info.canSave }, L('圖鑑', 'Bestiary'),
+      { label: L('自動練功', 'Auto-Train'), disabled: !info.train },
     ], { x: 166, y: 4, w: 86, start: last });
     if (r < 0) break;
+    // auto-training is run by the caller once this menu is closed
+    if (r === 8) { close(); return 'train'; }
     last = r;
     if (r === 0) await itemMenu();
     if (r === 1) await magicMenu();

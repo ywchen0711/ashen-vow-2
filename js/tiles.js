@@ -262,7 +262,7 @@ Object.assign(T, {
   emberwater: R('water', { hue: 175, sat: 1.1, lum: 0.75 }, { solid: true }),
   wheat: R('leafy', { hue: -58, sat: 1.25, lum: 1.7 }), wheatfield: R('grass2', { hue: -55, sat: 1.3, lum: 1.75 }), stubble: R('grass', { hue: -50, sat: 0.7, lum: 1.45 }),
   marble: R('whitefloor', { sat: 0.05, lum: 1.25 }), marblewall: R('bluewall', { sat: 0.05, lum: 1.7 }, { solid: true }), marblepillar: R('pillar', { sat: 0.05, lum: 1.6 }, { solid: true }),
-  goldrug: R('rug', { hue: 25, sat: 1.2, lum: 1.2 }), whiteroof: R('roof', { sat: 0.1, lum: 1.8 }, { solid: true }),
+  goldrug: R('rug', { hue: -75, sat: 1.15, lum: 1.05 }), whiteroof: R('roof', { sat: 0.1, lum: 1.8 }, { solid: true }),
   coralsand: R('sand', { hue: -30, sat: 1.0, lum: 1.15 }), reef: R('water', { hue: -40, sat: 1.25, lum: 1.15 }, { solid: true }),
   coralfloor: R('bluetile', { hue: -60, sat: 1.0, lum: 1.05 }), coralwall: R('bluewall2', { hue: -70, sat: 1.0, lum: 0.95 }, { solid: true }),
   canyon: R('sand', { hue: -15, sat: 1.3, lum: 0.85 }), canyonwall: R('cliff', { hue: -20, sat: 1.2, lum: 0.9 }, { solid: true }),
