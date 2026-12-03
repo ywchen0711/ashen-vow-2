@@ -43,7 +43,7 @@ export async function fieldMenu(info) {
   let last = 0;
   for (;;) {
     const r = await menu([
-      L('道具', 'Items'), L('魔法', 'Magic'), L('裝備', 'Equip'), L('狀態', 'Status'), L('隊伍', 'Party'), L('設定', 'Config'), { label: L('記錄', 'Save'), disabled: !info.canSave }, L('圖鑑', 'Bestiary'),
+      L('道具', 'Items'), L('招式', 'Skills'), L('裝備', 'Equip'), L('狀態', 'Status'), L('隊伍', 'Party'), L('設定', 'Config'), { label: L('記錄', 'Save'), disabled: !info.canSave }, L('圖鑑', 'Bestiary'),
       { label: L('自動練功', 'Auto-Train'), disabled: !info.train },
     ], { x: 166, y: 4, w: 86, start: last });
     if (r < 0) break;
@@ -65,9 +65,10 @@ async function itemMenu() {
   for (;;) {
     const list = Object.keys(S.inv).sort((a, b) => (ITEMS[a].key ? 2 : ITEMS[a].equip ? 1 : 0) - (ITEMS[b].key ? 2 : ITEMS[b].equip ? 1 : 0));
     if (!list.length) { await notice(L('什麼都沒有。', 'Nothing here.')); return; }
-    let desc = '';
-    const close = panel(() => { windowBox(4, 190, W - 8, 30); text(desc, 12, 198); });
-    const r = await menu(list.map((id) => ({ label: nm(ITEMS[id]), right: ITEMS[id].key ? '' : S.inv[id], disabled: !ITEMS[id].map && (!ITEMS[id].use || ['dmg', 'tent', 'buff', 'escape'].includes(ITEMS[id].use)), color: ITEMS[id].key ? '#f8e070' : ITEMS[id].mat ? '#c0d0a0' : undefined })), { x: 4, y: 4, w: W - 8, cols: 2, maxRows: 11, cancel: true, onMove: (i) => { const it = ITEMS[list[i]]; desc = ds(it) || (it.equip ? equipDesc(it) : ''); } });
+    const about = (it) => ds(it) || (it.equip ? equipDesc(it) : '');
+    let desc = about(ITEMS[list[0]]);
+    const close = descBox(() => desc);
+    const r = await menu(list.map((id) => ({ label: nm(ITEMS[id]), right: ITEMS[id].key ? '' : S.inv[id], disabled: !ITEMS[id].map && (!ITEMS[id].use || ['dmg', 'tent', 'buff', 'escape'].includes(ITEMS[id].use)), color: ITEMS[id].key ? '#f8e070' : ITEMS[id].mat ? '#c0d0a0' : undefined })), { x: 4, y: 4, w: W - 8, cols: 2, maxRows: 10, cancel: true, onMove: (i) => { desc = about(ITEMS[list[i]]); } });
     close();
     if (r < 0) return;
     const id = list[r], it = ITEMS[id];
@@ -107,13 +108,23 @@ function equipDesc(it) {
   return L(`${parts.join(' ')} ${extra.join(' ')}　${who}`, `${parts.join(' ')} ${extra.join(' ')}  ${who}`);
 }
 const FIELD_SPELLS = new Set(['cure', 'cura', 'curaga', 'poisona', 'esuna', 'raise', 'arise', 'sanctuary', 'dawnchoir']);
+// a two-line box at the bottom of the screen saying what the highlighted thing does
+function descBox(get) {
+  return panel(() => { windowBox(4, 184, W - 8, 36); wrap(get() || '', W - 24).slice(0, 2).forEach((l, i) => text(l, 12, 189 + i * 15)); });
+}
+// every skill a member has, in the order the battle menus show them
+const allSkillsOf = (m) => [...new Set([...spellsOf(m), ...callsOf(m), ...gadgetsOf(m), ...songsOf(m), ...leapsOf(m), ...artsOf(m), ...aimsOf(m), ...oathsOf(m), ...vowsOf(m), ...loresOf(m)])].filter((id) => SPELLS[id]);
+// the skills menu: every skill with what it does; the healing spells can be cast here
 async function magicMenu() {
-  const caster = await pickMember(L('誰要施法？', 'Who casts?'), (m) => m.hp > 0 && spellsOf(m).some((s) => FIELD_SPELLS.has(s)));
+  const caster = await pickMember(L('看誰的招式？', "Whose skills?"), (m) => allSkillsOf(m).length > 0);
   if (!caster) return;
   for (;;) {
-    const list = spellsOf(caster).filter((s) => !BLACK.has(s));
+    const list = allSkillsOf(caster);
     if (!list.length) return;
-    const r = await menu(list.map((id) => ({ label: nm(SPELLS[id]), right: SPELLS[id].mp, disabled: !FIELD_SPELLS.has(id) || SPELLS[id].mp > caster.mp })), { x: 96, y: 40, w: 156, maxRows: 8, title: `${heroName(caster)}　MP ${caster.mp}` });
+    let desc = ds(SPELLS[list[0]]);
+    const close = descBox(() => desc);
+    const r = await menu(list.map((id) => ({ label: nm(SPELLS[id]), right: SPELLS[id].mp || '', disabled: !FIELD_SPELLS.has(id) || SPELLS[id].mp > caster.mp || caster.hp <= 0 })), { x: 4, y: 4, w: W - 8, cols: 2, maxRows: 9, cancel: true, title: `${heroName(caster)}　MP ${caster.mp}`, onMove: (i) => { desc = ds(SPELLS[list[i]]); } });
+    close();
     if (r < 0) return;
     const sp = SPELLS[list[r]], st = stats(caster);
     if (sp.tgt === 'allies') {
