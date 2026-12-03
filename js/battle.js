@@ -504,6 +504,7 @@ async function heroAct(a) {
       if (!t) return;
       await stepOut(p);
       p.swing = 10;
+      if (isBow(p)) { shootArrow(p, t); await waitF(9); }
       const [x, y] = posOf(t); fx('hit', x, y, { dur: 12 });
       let mult = 1;
       if (p.focus) { mult = 1 + p.focus; p.focus = 0; }
@@ -722,6 +723,8 @@ async function castSpell(p, id, targets, { free = false, split = false, side } =
   if (physSkill) { await stepOut(p); p.swing = 10; }
   else if (!d.gadget) { sfx('special'); fx(d.song ? 'song' : 'cast', heroX(p) + 8, heroY(p) + 8, { dur: 18 }); await waitF(16); }
   else { await stepOut(p); }
+  // a bow looses its arrows before they land (a volley shoots one per hit, below)
+  const arrows = physSkill && isBow(p) && !(d.hits > 1);
   // the targets may have changed while the spell was charging
   if (d.tgt === 'foes') targets = liveFoes();
   else if (d.tgt === 'allies') targets = d.dead ? B.party.slice() : liveHeroes();
@@ -735,6 +738,7 @@ async function castSpell(p, id, targets, { free = false, split = false, side } =
     B.summon = { art: monArt(d.art, d.look), t: 0 };
     await waitF(50);
   }
+  if (arrows) { for (const t of targets) shootArrow(p, t); await waitF(9); }
   for (const t of targets) { const [x, y] = posOf(t); fx(d.fx || 'hit', x, y, { dur: 30 }); }
   sfx(d.el === 'fire' ? 'fire' : d.el === 'ice' ? 'ice' : d.el === 'bolt' ? 'bolt' : d.el === 'holy' ? 'holy' : d.fx === 'quake' ? 'quake' : d.fx === 'boom' ? 'boom' : d.kind === 'heal' || d.heal ? 'heal' : 'buff');
   if (d.fx === 'quake' || d.fx === 'boom' || d.fx === 'star') B.shake = 16;
@@ -766,7 +770,7 @@ async function castSpell(p, id, targets, { free = false, split = false, side } =
         for (let k = 0; k < n; k++) {
           const tt = n > 1 ? pick(liveFoes()) : t;
           if (!tt) break;
-          if (n > 1) { const [x, y] = posOf(tt); fx(d.fx || 'hit', x, y, { dur: 12 }); await waitF(6); }
+          if (n > 1) { if (isBow(p)) { p.swing = 10; shootArrow(p, tt); await waitF(8); } const [x, y] = posOf(tt); fx(d.fx || 'hit', x, y, { dur: 12 }); await waitF(6); }
           const pw = d.power * (d.desperate ? 1 + 1.5 * (1 - h.hp / stats(h).maxhp) : 1);
           const dealt = physical(p, tt, pw, { ignoreRow: true, el: d.el || undefined, pierce: !!d.pierce, sure: !!d.sure });
           if (d.drain && dealt > 0) hurt(p, -Math.round(dealt * d.drain));
@@ -1242,7 +1246,7 @@ function drawHero(p) {
   if (ready && !B.cur) x -= 6;
   if (p.hurtT && p.hurtT % 4 < 2) ctx.drawImage(flashArt(fr, '#f83800'), x, y); else ctx.drawImage(fr, x, y);
   // the weapon swing
-  if (p.swing) { const k = 10 - p.swing; ctx.save(); ctx.translate(x + 2, y + 9); ctx.rotate(-1.4 + k * 0.28); ctx.drawImage(WEAPON, 0, 0, 8, 8, -8, -8, 8, 8); ctx.restore(); }
+  if (p.swing) drawWeapon(p, x, y);
   if (p.cast && (B.t >> 2) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 2 + ((B.t * 3) % 12), y - 2 + ((B.t * 7) % 16), 1, 1); ctx.fillRect(x + ((B.t * 5) % 16), y + ((B.t * 11) % 16), 1, 1); }
   if (p.st.sleep && (B.t >> 4) % 2) text('z', x + 12, y - 8, '#f8f8f8');
   if (p.st.stop && (B.t >> 4) % 2) { ctx.strokeStyle = '#a0a0f8'; ctx.strokeRect(x - 1, y - 1, 18, 18); }
@@ -1254,14 +1258,64 @@ function drawHero(p) {
 }
 const deadCache = new Map();
 function recolorDead(k) { if (!deadCache.has(k)) deadCache.set(k, recolor(sprite(k).l[0], { sat: 0.1, lum: 0.8 })); return deadCache.get(k); }
-// a small sword drawn from NES CC0 Graphics #2
-import { NES2 } from './tiles.js';
-const WEAPON = (() => { const c = canvas(8, 8); c.x.drawImage(NES2, 24, 8, 16, 16, 0, 0, 8, 8); return c; })();
+// ---------- the weapon in a fighter's hand ----------
+// one small picture per kind of weapon, drawn pixel by pixel in NES colours. For the swung ones the hand is at
+// the bottom right (13,13) and the weapon points up and to the left, toward the foes.
+const WCOL = { o: '#101010', w: '#fcfcfc', g: '#a8a8b8', k: '#5c5c6c', y: '#f8b800', Y: '#fcd860', n: '#7c3c00', N: '#ac7c00', r: '#d82800', R: '#fc7460', b: '#0078f8', B: '#3cbcfc', p: '#6844fc', e: '#00a800' };
+const WICON = {};
+function weaponIcon(kind) {
+  if (WICON[kind]) return WICON[kind];
+  const c = canvas(14, 14), g = c.x;
+  const px = (x, y, col) => { if (x < 0 || y < 0 || x > 13 || y > 13) return; g.fillStyle = WCOL[col]; g.fillRect(x, y, 1, 1); };
+  const diag = (a, b, col, off = 0) => { for (let i = a; i <= b; i++) px(i, i + off, col); };
+  const box = (x0, y0, x1, y1, col) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) px(x, y, col); };
+  switch (kind) {
+    case 'sword': diag(1, 9, 'w'); diag(2, 9, 'g', -1); px(10, 8, 'y'); px(9, 9, 'y'); px(8, 10, 'y'); px(11, 7, 'y'); px(7, 11, 'y'); diag(10, 12, 'n'); px(13, 13, 'y'); break;
+    case 'dagger': diag(5, 9, 'w'); diag(6, 9, 'g', -1); px(10, 8, 'y'); px(9, 9, 'y'); px(8, 10, 'y'); diag(10, 12, 'n'); px(13, 13, 'y'); break;
+    case 'greatsword': diag(0, 9, 'w'); diag(1, 9, 'g', -1); diag(0, 8, 'g', 1); diag(2, 9, 'k', -2); px(11, 7, 'y'); px(10, 8, 'y'); px(9, 9, 'y'); px(8, 10, 'y'); px(7, 11, 'y'); px(12, 6, 'y'); px(6, 12, 'y'); diag(10, 12, 'n'); px(13, 13, 'r'); break;
+    case 'lance': diag(0, 3, 'w'); px(1, 0, 'g'); px(0, 1, 'g'); px(2, 1, 'g'); px(1, 2, 'g'); diag(4, 13, 'N'); px(4, 5, 'r'); px(5, 6, 'r'); px(4, 6, 'R'); break;
+    case 'rod': box(1, 1, 3, 3, 'r'); px(1, 1, 'R'); px(2, 1, 'R'); px(1, 2, 'R'); px(0, 2, 'o'); px(2, 0, 'o'); diag(4, 12, 'n'); px(13, 13, 'N'); break;
+    case 'staff': px(1, 0, 'Y'); px(0, 1, 'Y'); px(2, 0, 'Y'); px(0, 2, 'Y'); px(3, 1, 'Y'); px(1, 3, 'Y'); px(1, 1, 'B'); px(2, 2, 'B'); px(2, 1, 'b'); px(1, 2, 'b'); diag(3, 13, 'N'); break;
+    case 'claw': diag(4, 9, 'w', -3); diag(3, 9, 'w'); diag(4, 9, 'w', 3); diag(4, 9, 'g', -2); box(9, 9, 12, 12, 'n'); px(12, 12, 'N'); break;
+    case 'hammer': box(1, 1, 5, 5, 'g'); box(2, 2, 4, 4, 'w'); px(5, 1, 'k'); px(1, 5, 'k'); px(5, 5, 'k'); diag(6, 13, 'n'); break;
+    case 'harp': for (let y = 2; y <= 12; y++) px(3 + Math.round(Math.abs(y - 7) * 0.5), y, 'y'); for (let x = 4; x <= 10; x++) px(x, 2, 'y'); px(10, 3, 'y'); for (let x = 5; x <= 9; x += 2) for (let y = 3; y <= 11 - (9 - x); y++) px(x, y, 'w'); break;
+    case 'tome': box(3, 4, 11, 11, 'n'); box(4, 5, 10, 10, 'N'); box(6, 5, 7, 10, 'w'); px(5, 6, 'y'); px(9, 6, 'y'); px(5, 9, 'y'); px(9, 9, 'y'); for (let x = 3; x <= 11; x++) px(x, 12, 'o'); break;
+    case 'bow': for (let y = 0; y <= 13; y++) px(8 - Math.round(Math.pow(Math.abs(y - 6.5) / 6.5, 2) * 5), y, 'n'); for (let y = 1; y <= 12; y++) px(9, y, 'w'); break;
+    default: break;
+  }
+  return (WICON[kind] = c);
+}
+const weaponKind = (h) => { const it = EQUIP[h.equip.weapon]; return it ? it.cls : 'claw'; };
+// bows, tomes and harps are held out, not swung
+const HELD = new Set(['bow', 'tome', 'harp']);
+function drawWeapon(p, x, y) {
+  const kind = weaponKind(p.h), icon = weaponIcon(kind), k = 10 - p.swing;
+  if (HELD.has(kind)) {
+    // a bow is drawn back and loosed; a book or a harp is raised and glows
+    const pull = kind === 'bow' ? Math.min(3, k) : 0;
+    ctx.drawImage(icon, x - 12 + pull, y + 1 - (kind === 'bow' ? 0 : Math.min(3, k)));
+    if (kind === 'bow' && k < 5) { ctx.fillStyle = '#ac7c00'; ctx.fillRect(x - 10 + pull, y + 7, 9, 1); ctx.fillStyle = '#fcfcfc'; ctx.fillRect(x - 12 + pull, y + 7, 2, 1); }
+    if (kind !== 'bow' && (B.t >> 1) % 2) { ctx.fillStyle = '#fcfcb0'; ctx.fillRect(x - 6 + ((B.t * 3) % 8), y - 2 + ((B.t * 5) % 6), 1, 1); }
+    return;
+  }
+  ctx.save(); ctx.translate(x + 2, y + 9); ctx.rotate(-1.4 + k * 0.28);
+  ctx.drawImage(icon, -13, -13);
+  ctx.restore();
+}
+// an arrow flying from a bow to its mark
+const isBow = (p) => p.kind === 'hero' && weaponKind(p.h) === 'bow';
+function shootArrow(p, t) { const [x, y] = posOf(t); fx('arrow', x, y, { dur: 10, sx: heroX(p) + p.dx - 10, sy: heroY(p) + 8 }); }
 
 function drawFx() {
   for (const e of B.fx) {
     const k = e.t / e.dur, x = e.x, y = e.y;
     switch (e.type) {
+      case 'arrow': {
+        const l = Math.min(1, k * 1.4), ax = e.sx + (x - e.sx) * l, ay = e.sy + (y - e.sy) * l;
+        ctx.fillStyle = '#ac7c00'; ctx.fillRect(Math.round(ax), Math.round(ay), 8, 1);
+        ctx.fillStyle = '#fcfcfc'; ctx.fillRect(Math.round(ax) - 1, Math.round(ay) - 1, 2, 3); ctx.fillRect(Math.round(ax) + 7, Math.round(ay) - 1, 1, 3);
+        break;
+      }
       case 'hit': case 'claw': {
         ctx.strokeStyle = e.type === 'claw' ? '#f8f8f8' : '#fcfcfc'; ctx.lineWidth = 1;
         const n = e.type === 'claw' ? 3 : 1;
