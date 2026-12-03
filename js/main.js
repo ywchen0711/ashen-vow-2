@@ -159,6 +159,7 @@ function mendParty() {
     addItem(pot, -1); hurt.hp = Math.min(stats(hurt).maxhp, hurt.hp + ITEMS[pot].power);
   }
 }
+let onStep = null;
 async function autoTrain() {
   const zone = F.map.zone && F.map.zone(F.p.x, F.p.y);
   if (!zone || !ZONES[zone]) { await notice(L('這裡不會遇到敵人。', 'No monsters around here.')); return; }
@@ -170,8 +171,9 @@ async function autoTrain() {
   const stop = { asked: false };
   let fought = 0, won = 0, why = '';
   const key = () => (touchUI() ? L('選單鈕', 'MENU') : 'C');
+  // the stop key is read every logic step: at turbo speed a draw sees only the last of several steps
+  onStep = () => { if (input.pressed('menu') || input.held('menu')) stop.asked = true; };
   const band = panel(() => {
-    if (input.pressed('menu')) stop.asked = true;
     windowBox(4, H - 26, W - 8, 22);
     text(stop.asked ? L('這場打完就停……', 'Stopping after this battle...') : L(`自動練功中　${fought}${n === Infinity ? '' : '/' + n}　按 ${key()} 停止`, `Auto-training  ${fought}${n === Infinity ? '' : '/' + n}  ${key()} to stop`), W / 2, H - 21, '#f8e070', { align: 'center' });
   });
@@ -189,7 +191,7 @@ async function autoTrain() {
       else if (r === 'lose') { why = L('隊伍被打倒了，練功中止。', 'The party was beaten. Training stopped.'); break; }
       await wait(6);
     }
-  } finally { G.turbo = turbo; _B.auto = false; band(); }
+  } finally { G.turbo = turbo; _B.auto = false; onStep = null; band(); }
   if (!why) why = L('預定的場數打完了。', 'All the battles are done.');
   const ups = S.members.map((m) => { const b = before.find(([id]) => id === m.id); return b && m.lv > b[1] ? `${heroName(m)} Lv${b[1]}→${m.lv}` : null; }).filter(Boolean);
   const got = Object.keys(S.inv).filter((id) => (S.inv[id] || 0) > (inv0[id] || 0) && ITEMS[id] && !ITEMS[id].key).map((id) => `${nm(ITEMS[id])}×${S.inv[id] - (inv0[id] || 0)}`);
@@ -516,6 +518,7 @@ function step() {
     case 'over': updateOver(); break;
     case 'credits': updateCredits(); break;
   }
+  if (onStep) onStep();
   endInput();
 }
 function draw() {
