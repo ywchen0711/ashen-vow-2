@@ -53,8 +53,9 @@ ok(!plain, 'with no model loaded the NPC AI is inactive (written lines)');
 if (LLM) {
   console.log('-- loading ' + MODEL);
   const t0 = Date.now();
+  await page.evaluate(() => { globalThis.NPCAI_PRE = []; });
   page.evaluate((m) => import('/js/llm.js').then((A) => A.load(m)), MODEL);
-  for (let i = 0; i < 1800; i++) { await wait(1000); const st = await page.evaluate(async () => (await import('/js/llm.js')).LLM.state); if (st !== 'loading' && st !== 'off') { console.log('   ' + st + ' after ' + Math.round((Date.now() - t0) / 1000) + 's'); break; } }
+  for (let i = 0; i < 1800; i++) { await wait(1000); const st = await page.evaluate(async () => (await import('/js/llm.js')).LLM.state); if (i % 30 === 29) console.log(`   ${st} ${await page.evaluate(async () => { const L = (await import('/js/llm.js')).LLM; return Math.round(L.progress * 100) + '% ' + (L.text || ''); })}`); if (st !== 'loading' && st !== 'off') { console.log('   ' + st + ' after ' + Math.round((Date.now() - t0) / 1000) + 's'); break; } }
   ok(await page.evaluate(async () => (await import('/js/npcai.js')).active()), 'the model loaded and the NPC AI is active');
   // talk to plain-talk NPCs in the current map: the first talk, then "chat", then a typed question, then goodbye
   const said = [];
@@ -63,9 +64,15 @@ if (LLM) {
   const npcs = await page.evaluate(async () => { const A = await import('/js/npcai.js'); const out = []; for (const e of G.F.ents.filter((x) => x.type === 'npc')) { const r = await A.record(e.talk, e, G.F.E); if (r?.pure) out.push(e.id); } return out; });
   console.log(`   plain-talk NPCs here (${await page.evaluate(() => { const n = G.F.def.name; return typeof n === 'function' ? n() : n; })}): ${npcs.join(', ')}`);
   await page.evaluate(() => { globalThis.NPCAI_LOG = []; });
+  // pre-generation: while the player stands around, the lines get thought up in the background
+  const tp = Date.now(), want = Math.min(npcs.length, 3) * 2;
+  for (let k = 0; k < 600; k++) { if ((await page.evaluate(() => (globalThis.NPCAI_PRE || []).length)) >= want) break; await wait(1000); }
+  const pre = await page.evaluate(() => (globalThis.NPCAI_PRE || []).splice(0));
+  console.log(`   pre-generated ${pre.length} lines in ${Math.round((Date.now() - tp) / 1000)}s: ` + pre.map((x) => `${x.who}/${x.topic}${x.line ? '' : '(orig)'}`).join(', '));
+  ok(pre.length >= want, `pre-generation made ${pre.length}/${want} lines`);
   const QS = EN ? ['Where should we go now?', 'What is an oath-ember?'] : ['我們現在該去哪裡？', '誓燼是什麼？'];
   for (const [i, id] of npcs.slice(0, 3).entries()) {
-    said.length = 0;
+    said.length = 0; const t1 = Date.now(); let first = 0;
     const done = page.evaluate(async (id) => { const A = await import('/js/npcai.js'), e = G.F.ents.find((x) => x.id === id), E = { ...G.F.E, say: (n, m) => { window.__said(n, m); return G.F.E.say(n, m); } }; G.F.busy = true; const r = await A.talk(e.talk, e, E, G.F); G.F.busy = false; return r; }, id);
     let round = 0, asked = false;
     for (let k = 0; k < 400; k++) {
@@ -73,12 +80,13 @@ if (LLM) {
       const top = await page.evaluate(() => { const t = G.UI._stack.at(-1); return !t ? 'none' : document.getElementById('npcask') ? 'type' : 'page' in t ? 'say' : t.update.toString().includes('t++') ? 'think' : 'menu'; });
       if (top === 'none') { if (await Promise.race([done.then(() => 1), wait(50).then(() => 0)])) break; continue; }
       if (top === 'think') continue;
-      if (top === 'say') { await page.keyboard.press('Enter'); continue; }
+      if (top === 'say') { if (!first) first = Date.now() - t1; await page.keyboard.press('Enter'); continue; }
       if (top === 'type') { await page.type('#npcask input', QS[i % QS.length]); said.push('我：' + QS[i % QS.length]); await page.keyboard.press('Enter'); asked = true; continue; }
       if (top === 'menu') { round++; if (round === 1) await page.keyboard.press('Enter'); else if (round === 2) { await page.keyboard.press('ArrowDown'); await wait(80); await page.keyboard.press('Enter'); } else await page.keyboard.press('Escape'); }
     }
     const r = await done;
-    console.log(`   == ${id}\n   ` + said.join('\n   '));
+    console.log(`   == ${id} (first line after ${first}ms)\n   ` + said.join('\n   '));
+    if (i === 0) ok(first < 2500, `${id}: the first line came at once (${first}ms), pre-generated`);
     const lg = await page.evaluate(() => (globalThis.NPCAI_LOG || []).splice(0)); for (const x of lg) if (x.ooc || !x.tidy) console.log('     (rejected) ' + JSON.stringify(x.raw).slice(0, 140));
     ok(r === true && said.length >= 3 && asked, `${id}: AI talk, chat and a typed question`);
     if (shot && i === 0) await page.screenshot({ path: shot + '_' + label + '.png' });
@@ -87,6 +95,7 @@ if (LLM) {
   await talkAll('kestrel');
   // chapter 2: Whitesail at night, after getting into the city
   await page.evaluate(async () => { const { loadMap } = await import('/js/field.js'); Object.assign(G.S.flags, { c1_start: true, c1_brief: true, c1_done: true, has_dorrin: true, has_sela: true, c2_voyage: true, c2_gate: true }); loadMap('ws_harbour', 12, 8, 'u'); });
+  await page.evaluate(() => { globalThis.NPCAI_PRE = []; });
   await wait(800);
   console.log('   goal now: ' + (await page.evaluate(async () => (await import('/js/npcai.js')).stepNow()?.zh)));
   await talkAll('whitesail');

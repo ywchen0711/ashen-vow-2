@@ -204,18 +204,31 @@ function clean(t, name) {
   if (q) s = q[1];
   return s;
 }
-async function gen(name, msgs, temperature = 0.7) {
-  const close = thinking(name && isEn() ? NAMES[name] || NAMES3[name] || name : name);
+// 模型一次只能跑一段：背景預先生成 (bg) 和玩家當下的對話排隊；玩家說話時插隊，背景那段直接中斷作廢
+const ABORT = Symbol('npcai: background cut');
+let chain = Promise.resolve(), live = 0, bgNow = false, bgCut = false;
+async function gen(name, msgs, temperature = 0.7, bg = false) {
+  if (bg && live) return ABORT;
+  const close = bg ? () => {} : thinking(name && isEn() ? NAMES[name] || NAMES3[name] || name : name);
+  if (!bg) { live++; if (bgNow) { bgCut = true; AI.stop(); } }
+  const prev = chain; let release; chain = new Promise((r) => { release = r; });
   try {
+    await prev;
+    if (bg && (live || !active())) return ABORT;
+    bgNow = bg; bgCut = false;
     const t = await AI.chat(msgs, { maxTokens: isEn() ? 110 : 120, temperature, timeout: 20000 });
+    if (bg && bgCut) return ABORT;
     let s = t ? AI.tidy(clean(t, name), name) : '';
     globalThis.NPCAI_LOG?.push({ who: name, raw: t, tidy: s, ooc: !!s && OOC.test(s) });
-    if (!s || OOC.test(s)) return null;
+    if (!s || OOC.test(s) || s.replace(/[\s，。！？、,.!?…]/g, '').length < (isEn() ? 12 : 6)) return null;
+    // 照抄給它的指令 (「不要幫他們，警告他們守好誓言」)：拿掉引號裡的話 (那是要它轉述的目標) 再比
+    const task = (msgs[0]?.content.split(/【這次要說的】|\[What to talk about now\]/)[1] || '').replace(/[「"“][^」"”]*[」"”]/g, '');
+    if (task && overlap(s, task) > 0.5) return null;
     s = cutTo(s, 3); if (s.length > (isEn() ? 320 : 120)) s = s.slice(0, isEn() ? 320 : 120) + '…';
     return s;
-  } finally { close(); }
+  } finally { bgNow = false; if (!bg) live--; release(); close(); }
 }
-const OOC = /^(作為一個|我是一個|我無法|好的[，,]|I'm sorry, but|As an AI|I cannot|Sure[,!]|Okay[,!])|我是(白盟衛兵|白盟祭司|小孩|村民|衛兵)|有什麼我可以幫|How can I help|語言模型|人工智慧|告訴主角|回答道|說道|鞠躬|[:：]$|^[^「]*」|language model|\bAI\b|the heroes|\b(replied|answered|said):?$/i;
+const OOC = /^(作為一個|我是一個|我無法|好的[，,]|I'm sorry, but|As an AI|I cannot|Sure[,!]|Okay[,!])|我是(白盟衛兵|白盟祭司|小孩|村民|衛兵)|有什麼我可以幫|How can I help|語言模型|人工智慧|告訴主角|^我們(現在)?(應該|該)去|^We should (go|head)|回答道|說道|鞠躬|[:：]$|^[^「]*」|language model|\bAI\b|the heroes|\b(replied|answered|said):?$/i;
 const GREET = () => pick(isEn() ? ['(Hale and his friends walk up to you.)', '(The travellers stop to talk with you.)'] : ['（海爾一行人走過來和你說話。）', '（旅人們停下腳步，跟你打招呼。）']);
 
 // 兩段話有多像：共有的兩字詞 (英文用單字) 占新句子的比例
@@ -229,17 +242,19 @@ const WHERE = /去哪|該做|做什麼|怎麼辦|接下來|下一步|目標|該�
 // 一句話裡提到、但原本台詞和所在地都沒有的人名地名 (白盟的人亂指路、說溜嘴)
 const strayTerms = (s, rec, F, ok = '') => keyTerms([{ m: s }]).filter((w) => !ok.includes(w) && !mapName(F).includes(w) && !rec.lines.some((l) => l.m.includes(w)) && !HEROES_N.includes(w) && w !== rec.who && !/誓燼|白盟|灰化者|oath-ember|Pale Concord|Ashened/.test(w));
 const CONCORD = /白盟|誓約|審判|Concord|Oath Knight|Oathwright/;
-async function goalLine(rec, ent, F, q) {
+async function goalLine(rec, ent, F, q, bg = false) {
   // 白盟的人不會幫外地人：打發他們
   if (CONCORD.test(rec.who)) {
     const task = isEn() ? 'You serve the Pale Concord and distrust these outsiders. Do not help them or tell them anything useful; brush them off, warn them to keep their oaths.' : '你是白盟的人，對這些外地人很有戒心。不要幫他們、不要透露任何有用的事，打發他們走，警告他們守好誓言。';
-    const b = await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, '', task) }, { role: 'user', content: q || GREET() }], 0.7);
+    const b = await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, '', task) }, { role: 'user', content: q || GREET() }], 0.7, bg);
+    if (b === ABORT) return ABORT;
     return b && !strayTerms(b, rec, F).length ? b : pick(rec.lines.filter((l) => l.n)).m;
   }
   const step = stepNow(); if (!step) return L('最近也沒什麼特別的事，四處走走吧。', 'Nothing much going on. Have a look around.');
   const goal = step[lg()], need = keyTerms([{ m: goal }]);
   const task = isEn() ? `Tell them what they should do now, with exactly this meaning (keep every name and place): "${goal}"` : `告訴他們現在該做的事，意思要和這句一模一樣（人名地名都要講到）：「${goal}」`;
-  const s = await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, '', task) }, { role: 'user', content: q || GREET() }], 0.4);
+  const s = await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, '', task) }, { role: 'user', content: q || GREET() }], 0.4, bg);
+  if (s === ABORT) return ABORT;
   // 主角自己的名字可以省略 (NPC 對著他說話)；其他人名、地名、東西要講到大部分
   const must = need.filter((w) => !HEROES_N.includes(w));
   // 多講了目標裡沒有的地名人名 (常是亂指方向)，也不行
@@ -249,31 +264,86 @@ async function goalLine(rec, ent, F, q) {
 }
 
 // ---------------------------------------------------------------- 和 NPC 說話 (main.js 的 runScript 呼叫；回傳 false 就照原本的腳本跑)
-export async function talk(name, ent, E, F) {
-  if (!active() || ent?.type !== 'npc') return false;
-  const rec = await record(name, ent, E);
-  if (!rec?.pure) return false;
-  const key = `${name}|${chapterNow().n}|${stepNow() ? STEPS.indexOf(stepNow()) : -1}`;
-  const first = visits[key] == null; if (first) visits[key] = 0;
-  const topic = topicFor(key, first), terms = keyTerms(rec.lines);
-  let line = topic === 'hint' ? await goalLine(rec, ent, F) : await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, '', TOPIC_ASK[lg()][topic]) }, { role: 'user', content: GREET() }], topic === 'core' ? 0.5 : 0.8);
+const known = () => WORLD[lg()] + storySoFar() + (stepNow()?.[lg()] || '') + glossary();
+// 生成一句某個話題的話並檢查；不合格回傳 null (由呼叫的人改用原本的台詞)，背景被中斷回傳 ABORT
+async function makeLine(rec, ent, F, topic, bg = false) {
+  let line = topic === 'hint' ? await goalLine(rec, ent, F, undefined, bg) : await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, '', TOPIC_ASK[lg()][topic]) }, { role: 'user', content: GREET() }], topic === 'core' ? 0.5 : 0.85, bg);
+  if (line === ABORT) return ABORT;
   // 第一次一定要把原本的重要資訊講到；漏掉就照原本的台詞
+  const terms = keyTerms(rec.lines);
   if (line && topic === 'core' && terms.length && terms.filter((w) => line.includes(w)).length < Math.ceil(terms.length * 0.6)) line = null;
-  const known = () => WORLD[lg()] + storySoFar() + (stepNow()?.[lg()] || '') + glossary();
   if (line && strayTerms(line, rec, F, known()).length) line = null;
   if (line && topic === 'core' && overlap(line, rec.lines.map((l) => l.m).join('')) < 0.2) line = null;
+  return line || null;
+}
+
+// ---------------------------------------------------------------- 預先生成：進城後趁玩家走路時，先幫附近的人想好要說的話
+// cache[key] = { rec, core: 字串 / null (用原本的台詞) / undefined (還沒想), lines: { 話題: [句子…] } }
+const cache = {};
+const keyOf = (name) => `${name}|${chapterNow().n}|${stepNow() ? STEPS.indexOf(stepNow()) : -1}`;
+const AHEAD = 8;   // 在城裡就一直想下去：每個人先備好接下來 8 次「隨便聊聊」(一次對話最多 6 輪)，說掉了馬上補；所有人都先補到同一層再往下
+const upcoming = (key) => { const v = visits[key] || 0; return Array.from({ length: AHEAD }, (_, i) => TOPICS[1 + ((v + i) % (TOPICS.length - 1))]); };
+function takeLine(key, topic) { const a = cache[key]?.lines[topic]; return a?.length ? a.shift() : undefined; }
+// 現在最該先想的一句：先把地圖上每個人的第一句想好 (近的先)，再輪流補每個人接下來的話題
+async function nextJob(F, E) {
+  if (!F?.def || !F.ents) return null;
+  const px = F.p?.x ?? 0, py = F.p?.y ?? 0, d = (e) => Math.abs(e.x - px) + Math.abs(e.y - py);
+  const npcs = F.ents.filter((e) => e.type === 'npc' && !e.gone && e.talk && SCRIPTS[e.talk]).sort((a, b) => d(a) - d(b));
+  const list = [];
+  for (const e of npcs) {
+    const key = keyOf(e.talk);
+    if (!cache[key]) { const rec = await record(e.talk, e, E); cache[key] = { rec: rec?.pure ? rec : null, core: undefined, lines: {} }; }
+    if (cache[key].rec) list.push([e, key, cache[key]]);
+  }
+  for (const [e, key, c] of list) if (visits[key] == null && c.core === undefined) return { e, key, c, topic: 'core' };
+  for (let i = 0; i < AHEAD; i++) for (const [e, key, c] of list) {
+    const want = upcoming(key).slice(0, i + 1), t = want[i], need = want.filter((x) => x === t).length;
+    if ((c.lines[t]?.length || 0) < need) return { e, key, c, topic: t };
+  }
+  return null;
+}
+let pumping = false;
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function prewarm(F, E) {
+  if (pumping) return; pumping = true;
+  for (;;) {
+    try {
+      if (!active() || live) { await nap(800); continue; }
+      const job = await nextJob(F, E);
+      if (!job) { await nap(1000); continue; }
+      const line = await makeLine(job.c.rec, job.e, F, job.topic, true);
+      if (line === ABORT) { await nap(300); continue; }
+      if (cache[job.key] !== job.c) continue;   // 這段時間劇情變了
+      if (job.topic === 'core') job.c.core = line;
+      else if (line) (job.c.lines[job.topic] ||= []).push(line);
+      else (job.c.lines[job.topic] ||= []).push(job.topic === 'hint' ? stepNow()?.[lg()] || null : null);
+      globalThis.NPCAI_PRE?.push({ who: job.c.rec.who, topic: job.topic, line });
+    } catch (err) { console.warn(err); await nap(2000); }
+  }
+}
+
+export async function talk(name, ent, E, F) {
+  if (!active() || ent?.type !== 'npc') return false;
+  const key = keyOf(name);
+  const rec = cache[key]?.rec || await record(name, ent, E);
+  if (!rec?.pure) return false;
+  const first = visits[key] == null; if (first) visits[key] = 0;
+  const topic = topicFor(key, first);
+  // 預先想好的就直接說；還沒想好才當場生成
+  const pre = topic === 'core' ? cache[key]?.core : takeLine(key, topic);
+  const line = pre !== undefined ? pre : await makeLine(rec, ent, F, topic);
   if (!line) { for (const l of rec.lines) await E.say(l.n, l.m); }
   else await E.say(rec.who, line);
   // 想多聊嗎？
   for (let round = 0; round < 6; round++) {
     const r = await ask(null, L('還要聊什麼嗎？', 'Anything else?'), [L('隨便聊聊', 'Chat'), L('問他一件事', 'Ask something'), L('道別', 'Goodbye')], { cancel: true });
     if (r === 0) {
-      const tp = topicFor(key, false), s = tp === 'hint' ? await goalLine(rec, ent, F) : await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, '', TOPIC_ASK[lg()][tp]) }, { role: 'user', content: GREET() }], 0.85);
-      await E.say(rec.who, s && !strayTerms(s, rec, F, known()).length ? s : pick(rec.lines.filter((l) => l.n)).m);
+      const tp = topicFor(key, false), p = takeLine(key, tp), s = p !== undefined ? p : await makeLine(rec, ent, F, tp);
+      await E.say(rec.who, s || pick(rec.lines.filter((l) => l.n)).m);
     } else if (r === 1) {
       const q = await typeLine(L(`想問${rec.who}什麼？`, `What do you ask ${NAMES[rec.who] || NAMES3[rec.who] || rec.who}?`));
       if (!q) continue;
-      if (WHERE.test(q)) { await E.say(rec.who, await goalLine(rec, ent, F, q)); continue; }
+      if (WHERE.test(q)) { const h = takeLine(key, 'hint'); await E.say(rec.who, h || await goalLine(rec, ent, F, q)); continue; }
       const extra = isEn() ? `\n[The heroes ask you]\n${q}\nIf they ask where to go or what to do, answer with the current goal. If you do not know, say so honestly.` : `\n【主角們問你】\n${q}\n如果問的是該去哪裡、該做什麼，就照【主角們現在的目標】回答。不知道的事就老實說不知道。`;
       const s = await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, extra) }, { role: 'user', content: q }], 0.5);
       await E.say(rec.who, s || L('……這個嘛，我也不太清楚。', "...Hm, I couldn't tell you."));

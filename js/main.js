@@ -97,6 +97,7 @@ const E = {
   setDark(v, col = '#000') { T.dark = v; T.col = col; },
 };
 F.E = E;
+NPCAI.prewarm(F, E);   // 背景預先想好鎮民要說的話 (沒開 AI 時只是閒置等待)
 F.runScript = async (name, ent) => {
   const fn = SCRIPTS[name];
   if (!fn) { console.warn('no script', name); return; }
