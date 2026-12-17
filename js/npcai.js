@@ -241,6 +241,8 @@ const HEROES_N = ['海爾', 'Hale', '海爾隊長', 'Captain Hale'];
 const WHERE = /去哪|該做|做什麼|怎麼辦|接下來|下一步|目標|該怎麼|where|what (should|do) we|what now|next|goal/i;
 // 一句話裡提到、但原本台詞和所在地都沒有的人名地名 (白盟的人亂指路、說溜嘴)
 const strayTerms = (s, rec, F, ok = '') => keyTerms([{ m: s }]).filter((w) => !ok.includes(w) && !mapName(F).includes(w) && !rec.lines.some((l) => l.m.includes(w)) && !HEROES_N.includes(w) && w !== rec.who && !/誓燼|白盟|灰化者|oath-ember|Pale Concord|Ashened/.test(w));
+// 叫主角「去」他們現在就站著的地方 (「現在就去白帆港」)
+export const goHere = (s, F) => mapName(F).split(/[　\s,，]/).some((p) => p.length >= 2 && new RegExp(`(去|到|前往|go to|head to)\\s*(the\\s+)?${esc(p)}`, 'i').test(s));
 const CONCORD = /白盟|誓約|審判|Concord|Oath Knight|Oathwright/;
 async function goalLine(rec, ent, F, q, bg = false) {
   // 白盟的人不會幫外地人：打發他們
@@ -248,7 +250,7 @@ async function goalLine(rec, ent, F, q, bg = false) {
     const task = isEn() ? 'You serve the Pale Concord and distrust these outsiders. Do not help them or tell them anything useful; brush them off, warn them to keep their oaths.' : '你是白盟的人，對這些外地人很有戒心。不要幫他們、不要透露任何有用的事，打發他們走，警告他們守好誓言。';
     const b = await gen(rec.who, [{ role: 'system', content: system(rec, ent, F, '', task) }, { role: 'user', content: q || GREET() }], 0.7, bg);
     if (b === ABORT) return ABORT;
-    return b && !strayTerms(b, rec, F).length ? b : pick(rec.lines.filter((l) => l.n)).m;
+    return b && !strayTerms(b, rec, F).length && !goHere(b, F) ? b : pick(rec.lines.filter((l) => l.n)).m;
   }
   const step = stepNow(); if (!step) return L('最近也沒什麼特別的事，四處走走吧。', 'Nothing much going on. Have a look around.');
   const goal = step[lg()], need = keyTerms([{ m: goal }]);
@@ -259,7 +261,7 @@ async function goalLine(rec, ent, F, q, bg = false) {
   const must = need.filter((w) => !HEROES_N.includes(w));
   // 多講了目標裡沒有的地名人名 (常是亂指方向)，也不行
   const extra = s ? keyTerms([{ m: s }]).filter((w) => !goal.includes(w) && !mapName(F).includes(w) && !HEROES_N.includes(w) && w !== rec.who) : [];
-  if (s && !extra.length && must.filter((w) => s.includes(w)).length >= Math.ceil(must.length * 0.7)) return s;
+  if (s && !extra.length && !goHere(s, F) && must.filter((w) => s.includes(w)).length >= Math.ceil(must.length * 0.7)) return s;
   return goal;
 }
 
@@ -272,7 +274,7 @@ async function makeLine(rec, ent, F, topic, bg = false) {
   // 第一次一定要把原本的重要資訊講到；漏掉就照原本的台詞
   const terms = keyTerms(rec.lines);
   if (line && topic === 'core' && terms.length && terms.filter((w) => line.includes(w)).length < Math.ceil(terms.length * 0.6)) line = null;
-  if (line && strayTerms(line, rec, F, known()).length) line = null;
+  if (line && (strayTerms(line, rec, F, known()).length || goHere(line, F))) line = null;
   if (line && topic === 'core' && overlap(line, rec.lines.map((l) => l.m).join('')) < 0.2) line = null;
   return line || null;
 }
