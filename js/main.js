@@ -17,6 +17,7 @@ import { SCRIPTS } from './story3.js';
 import { sprite } from './sprites.js';
 import { solidKind } from './tiles.js';
 import { L, LANG, isEn, setLang, onLang } from './i18n.js';
+import * as NPCAI from './npcai.js';
 
 setMaps(MAPS);
 function pageLang() {
@@ -25,7 +26,7 @@ function pageLang() {
 }
 pageLang(); onLang(pageLang);
 setSpellNamer((s) => nm(SPELLS[s]));
-loadSettings();
+loadSettings(); NPCAI.resume();
 for (const m of Object.values(MAPS)) { const b = m.build; m.build = () => b(S.flags); }
 
 let scene = 'boot';
@@ -100,7 +101,7 @@ F.runScript = async (name, ent) => {
   const fn = SCRIPTS[name];
   if (!fn) { console.warn('no script', name); return; }
   F.busy = true;
-  try { await fn(E, ent); } catch (err) { console.error(err); }
+  try { if (!(ent?.type === 'npc' && await NPCAI.talk(name, ent, E, F))) await fn(E, ent); } catch (err) { console.error(err); }
   F.busy = false;
   if (T.dark > 0 && !T.job) await trans('in', 20);
 };

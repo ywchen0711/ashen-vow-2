@@ -8,6 +8,9 @@ import { menu, panel, notice, ask, pressKey, statusTags, tagPages, drawTags, fit
 import { sfx, vol, setVolumes, music, setMusic } from './audio.js';
 import { settings as bset } from './battle.js';
 import { L, LANG, isEn, setLang } from './i18n.js';
+import { settings as npcSettings, npcOn } from './npcai.js';
+import { LLM } from './llm.js';
+const aiState = () => (!npcOn() ? L('關', 'Off') : LLM.state === 'ready' ? L('開', 'On') : LLM.state === 'loading' ? `${Math.round(LLM.progress * 100)}%` : L('未載入', 'Not loaded'));
 
 export const settings = { scan: true };
 const fmtTime = (t) => { const s = Math.floor(t / 60), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h}:${String(m).padStart(2, '0')}`; };
@@ -270,6 +273,7 @@ async function settingsMenu() {
       { label: L('戰鬥速度', 'Battle speed'), right: '■'.repeat(bset.speed) + '□'.repeat(6 - bset.speed) },
       { label: L('音樂', 'Music'), right: music.on ? lv(vol.music) : L('關', 'Off') }, { label: L('音效', 'Sound'), right: lv(vol.sfx) },
       { label: L('掃描線', 'Scanlines'), right: settings.scan ? L('開', 'On') : L('關', 'Off') }, { label: L('語言', 'Language'), right: LANG === 'en' ? 'English' : '中文' },
+      { label: L('NPC AI 對白', 'NPC AI talk'), right: aiState() },
     ], { x: 30, y: 50, w: 210, title: L('設定', 'Config') });
     if (r < 0) return;
     if (r === 0) bset.mode = bset.mode === 'wait' ? 'active' : 'wait';
@@ -278,6 +282,7 @@ async function settingsMenu() {
     if (r === 3) vol.sfx = (Math.round(vol.sfx * 5) + 1) % 6 / 5;
     if (r === 4) { settings.scan = !settings.scan; document.body.classList.toggle('noscan', !settings.scan); }
     if (r === 5) setLang(LANG === 'en' ? 'zh' : 'en');
+    if (r === 6) await npcSettings(menu);
     setVolumes();
     try { localStorage.setItem('ashen-vow-2-settings', JSON.stringify({ music: vol.music, sfx: vol.sfx, scan: settings.scan, mode: bset.mode, speed: bset.speed })); } catch (e) { /* private mode */ }
   }
